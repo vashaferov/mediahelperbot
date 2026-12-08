@@ -1,0 +1,61 @@
+name: Deploy bot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tgcloud/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+# Serialize deploys: a second run would push against a revision the first
+# one just moved.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Configure required reviewers on this environment for manual approval.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Write production config
+        env:
+          TARGET_CHAT_ID: ${{ secrets.TARGET_CHAT_ID }}
+          TARGET_THREAD_ID: ${{ secrets.TARGET_THREAD_ID }}
+          ALLOWED_USER_IDS: ${{ secrets.ALLOWED_USER_IDS }}
+        run: node scripts/write-config.mjs
+
+      - name: Deploy to Telegram Serverless
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: |
+          # A fresh runner has no .tgcloud snapshot, and push refuses to
+          # overwrite a bot it has never synced with.
+          npm run fetch
+          npm run deploy
+
+      - name: Show webhook
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npm run webhook

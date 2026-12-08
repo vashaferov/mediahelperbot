@@ -1,0 +1,4 @@
+{
+  // No Mini App front-end and no scheduled tasks in this project yet.
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json"
+}

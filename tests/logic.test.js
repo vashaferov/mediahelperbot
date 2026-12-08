@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  errorDescription,
+  escapeHtml,
+  isAllowed,
+  isCommand,
+  mediaOf,
+  senderLink,
+  shouldForward,
+} from '../tgcloud/lib/logic.js';
+
+test('senderLink prefers the username', () => {
+  assert.equal(
+    senderLink({ id: 42, username: 'tester' }),
+    '<a href="https://t.me/tester">@tester</a>',
+  );
+});
+
+test('senderLink falls back to the user id', () => {
+  assert.equal(
+    senderLink({ id: 42, username: null }),
+    '<a href="tg://user?id=42">id42</a>',
+  );
+});
+
+test('escapeHtml neutralizes markup', () => {
+  assert.equal(escapeHtml('<b>a & b</b>'), '&lt;b&gt;a &amp; b&lt;/b&gt;');
+});
+
+test('isAllowed treats an empty list as everyone', () => {
+  assert.equal(isAllowed(42, []), true);
+  assert.equal(isAllowed(42, [1, 42]), true);
+  assert.equal(isAllowed(42, [1]), false);
+});
+
+test('isCommand detects bot commands', () => {
+  assert.equal(isCommand({ entities: [{ type: 'bot_command' }] }), true);
+  assert.equal(isCommand({ entities: [{ type: 'bold' }] }), false);
+  assert.equal(isCommand({}), false);
+});
+
+test('mediaOf picks the largest photo', () => {
+  const media = mediaOf({ photo: [{ file_id: 'small' }, { file_id: 'large' }] });
+  assert.deepEqual(media, { kind: 'photo', fileId: 'large' });
+});
+
+test('mediaOf supports video, document and audio', () => {
+  assert.deepEqual(mediaOf({ video: { file_id: 'v1' } }), { kind: 'video', fileId: 'v1' });
+  assert.deepEqual(mediaOf({ document: { file_id: 'd1' } }), { kind: 'document', fileId: 'd1' });
+  assert.deepEqual(mediaOf({ audio: { file_id: 'a1' } }), { kind: 'audio', fileId: 'a1' });
+});
+
+test('mediaOf supports animations and stickers', () => {
+  assert.deepEqual(mediaOf({ animation: { file_id: 'g1' } }), {
+    kind: 'animation',
+    fileId: 'g1',
+  });
+  assert.deepEqual(mediaOf({ sticker: { file_id: 's1' } }), {
+    kind: 'sticker',
+    fileId: 's1',
+  });
+});
+
+test('mediaOf returns null for messages without media', () => {
+  assert.equal(mediaOf({ text: 'hi' }), null);
+});
+
+test('errorDescription prefers the Bot API description', () => {
+  assert.equal(errorDescription({ description: 'chat not found', message: 'x' }), 'chat not found');
+  assert.equal(errorDescription({ message: 'boom' }), 'boom');
+  assert.equal(errorDescription({}), 'unknown error');
+});
+
+test('shouldForward rejects the target chat, missing authors and strangers', () => {
+  const base = {
+    chat: { id: 5 },
+    from: { id: 42 },
+  };
+
+  assert.equal(shouldForward(base, [], 100), true);
+  assert.equal(shouldForward(base, [42], 100), true);
+  assert.equal(shouldForward(base, [1], 100), false);
+  assert.equal(shouldForward({ ...base, chat: { id: 100 } }, [], 100), false);
+  assert.equal(shouldForward({ ...base, from: null }, [], 100), false);
+});
