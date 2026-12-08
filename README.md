@@ -19,6 +19,11 @@ Telegram, апдейты приходят через webhook.
 - Если целевой чат не форум, отправка повторяется без `message_thread_id`.
 - Ошибка пересылки и неподдерживаемый тип сообщения объясняются пользователю
   в чате; оператору доступен `console.error`.
+- Ежедневный дайджест дежурств: в 12:00 МСК бот запрашивает
+  `https://mediahlg.ru/api/bot/schedule` и отправляет в отдельную тему
+  сообщение о дежурстве на следующий день. Если у дня несколько записей
+  (утро/вечер) — по сообщению на каждую. Без дежурных, с одним дежурным и с
+  пустым списком песен сообщение тоже формируется (см. формат ниже).
 
 ## Требования
 
@@ -31,21 +36,55 @@ Telegram, апдейты приходят через webhook.
 Все настройки — в `tgcloud/lib/config.js` (на платформе нет env-переменных):
 
 ```js
-export const TARGET_CHAT_ID = -1002421282370; // id чата
-export const TARGET_THREAD_ID = 2;            // id темы форума или null
-export const ALLOWED_USER_IDS = [];           // пусто — доступ всем
+export const TARGET_CHAT_ID = -1002421282370;        // id чата
+export const TARGET_THREAD_ID = 2;                   // id темы форума или null
+export const TARGET_THREAD_SCHEDULE_ID = null;       // тема дайджеста или null
+export const ALLOWED_USER_IDS = [];                  // пусто — доступ всем
 ```
 
 > В репозитории сейчас **dev-значения** (тестовый бот и чат). Перед прод-деплоем
-> замените их. `TARGET_CHAT_ID = 0` останавливает модуль на старте с ошибкой.
+> замените их. `TARGET_CHAT_ID = 0` останавливает модуль на старте с ошибкой,
+> а `TARGET_THREAD_SCHEDULE_ID = null` выключает дайджест: задача пишет ошибку
+> в лог и ничего не отправляет.
 
 Рекомендуется ограничить доступ: `ALLOWED_USER_IDS = [790807219]`.
+
+### Дайджест дежурств
+
+Задача `tgcloud/tasks/sendDutySchedule.js` запускается по расписанию из
+`tgcloud.jsonc` каждый день в `0 9 * * *` UTC (12:00 МСК). Она запрашивает
+публичный GET `https://mediahlg.ru/api/bot/schedule` (без авторизации),
+берёт записи на **следующий день по Москве** и отправляет по сообщению на
+каждую запись в тему `TARGET_THREAD_SCHEDULE_ID` (чат — `TARGET_CHAT_ID`).
+
+Формат сообщения:
+
+```text
+📅 Дежурство на {date}
+
+👥 За экраном:
+• {on_duty[0]}
+• {on_duty[1]}
+📝 Песни:
+• {songs[0]}
+...
+
+
+🔄 Актуальный график:
+https://mediahlg.ru
+```
+
+- `on_duty` пуст → `❗ На эту дату дежурные не назначены.`
+- Один дежурный → его имя и `⚠️ Требуется ещё один служитель!`
+- Песен нет → `• —`; песен больше пяти — выводятся все.
+- Если на завтра записей нет, API недоступен или ответ не 200 — задача
+  пишет ошибку в `console.error` и ничего не отправляет (ретраев нет).
 
 ## Локальные проверки
 
 ```bash
 npm install
-npm test              # node:test, 32 теста
+npm test              # node:test, 46 тестов
 npm run coverage      # c8 + coverage/lcov.info
 ```
 
@@ -57,6 +96,12 @@ npx tgcloud run tasks/checkTarget '{}'
 
 # хендлер на синтетическом апдейте; сообщения реально уйдут в TARGET_CHAT_ID
 npx tgcloud run handlers/message "{ chat: { id: 5 }, from: { id: 42, username: 'tester' }, message_id: 1, text: 'тест' }"
+
+# дайджест дежурств на завтра; отправит реальные сообщения в тему
+npx tgcloud run tasks/sendDutySchedule '{}'
+
+# очередь задач и расписания с next run (UTC)
+npx tgcloud tasks
 ```
 
 Для команд нужен `TGCLOUD_TOKEN` (CI) или выполненный `npx tgcloud login`.
@@ -98,7 +143,7 @@ npm install
 ### 4. Настроить конфиг
 
 Отредактируйте `tgcloud/lib/config.js`: `TARGET_CHAT_ID`, `TARGET_THREAD_ID`,
-`ALLOWED_USER_IDS`.
+`TARGET_THREAD_SCHEDULE_ID`, `ALLOWED_USER_IDS`.
 
 ### 5. Привязать и задеплоить
 
@@ -182,6 +227,7 @@ Settings → Secrets and variables → Actions → **New repository secret**:
 | `TGCLOUD_TOKEN` | да | CLI Access token прод-бота (`app<id>:<secret>`) |
 | `TARGET_CHAT_ID` | да | id прод-чата, например `-1002421282370` |
 | `TARGET_THREAD_ID` | нет | id темы; не создавайте секрет, если чат не форум |
+| `TARGET_THREAD_SCHEDULE_ID` | да | id темы для ежедневного дайджеста дежурств |
 | `ALLOWED_USER_IDS` | нет | id через запятую; пусто — доступ всем |
 
 Или через `gh`:
@@ -190,6 +236,7 @@ Settings → Secrets and variables → Actions → **New repository secret**:
 gh secret set TGCLOUD_TOKEN --body "app<id>:<secret>"
 gh secret set TARGET_CHAT_ID --body "-100..."
 gh secret set TARGET_THREAD_ID --body "2"          # если есть топик
+gh secret set TARGET_THREAD_SCHEDULE_ID --body "3" # тема дайджеста
 gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 ```
 
@@ -221,6 +268,9 @@ gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 - Нет env/секретов: конфиг хранится в коде.
 - Цена, квоты и лимит времени invocation в документации платформы не описаны.
 - Задачи выполняются не более одного раза, таймеров нет.
+- Расписание — только UTC, без таймзон; пропущенный тик не повторяется.
+- Дайджест не проверяет, что тема `TARGET_THREAD_SCHEDULE_ID` существует:
+  если темы нет, `sendMessage` падает, ошибка остаётся в логах.
 - Vendor lock-in: SDK, SQLite и хостинг `tgcloud.ai`.
 
 ## Безопасность
@@ -235,13 +285,16 @@ gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 | Путь | Назначение |
 |---|---|
 | `tgcloud/handlers/message.js` | webhook-хендлер всех сообщений |
-| `tgcloud/lib/config.js` | чат, тема, allowlist |
+| `tgcloud/lib/config.js` | чат, темы, allowlist |
 | `tgcloud/lib/logic.js` | чистые хелперы: медиа, ссылки, фильтры |
 | `tgcloud/lib/forwarding.js` | пересылка с внедряемыми `api`/`kv` |
+| `tgcloud/lib/schedule.js` | дата на завтра по МСК, выбор записей, формат сообщения |
 | `tgcloud/tasks/checkTarget.js` | диагностика чата, прав и темы |
+| `tgcloud/tasks/sendDutySchedule.js` | дайджест дежурств: GET API → сообщения в тред |
+| `tgcloud.jsonc` | расписание `duty-digest` (09:00 UTC) |
 | `tgcloud/schema.js` | схема БД (пока без таблиц) |
 | `scripts/write-config.mjs` | генерация прод-конфига из env (CI) |
 | `.github/workflows/deploy.yml` | CI-деплой через GitHub Actions |
-| `tests/` | `node:test`, 32 теста |
+| `tests/` | `node:test`, 46 тестов |
 | `docs/tgcloud-sdk.md` | справочник SDK платформы |
 | `AGENTS.md` | правила работы с проектом |
