@@ -1,4 +1,8 @@
 {
-  // No Mini App front-end and no scheduled tasks in this project yet.
-  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json"
+  // No Mini App front-end in this project.
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // 09:00 UTC = 12:00 MSK: announce tomorrow's duty in the schedule thread.
+  "schedules": {
+    "duty-digest": { "task": "sendDutySchedule", "cron": "0 9 * * *" }
+  }
 }
