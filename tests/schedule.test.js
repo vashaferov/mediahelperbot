@@ -148,6 +148,7 @@ test('formatDutyMessage renders the full message for two or more people', () => 
       '👥 За экраном:',
       '• Имя 1',
       '• Имя 2',
+      '',
       '📝 Песни:',
       '• Песня 1',
       '• Песня 2',
@@ -166,7 +167,7 @@ test('formatDutyMessage lists every name when there are more than two', () => {
     songs: [],
   });
 
-  assert.match(text, /• Имя 1\n• Имя 2\n• Имя 3\n📝 Песни:/);
+  assert.match(text, /• Имя 1\n• Имя 2\n• Имя 3\n\n📝 Песни:/);
   assert.doesNotMatch(text, /Требуется ещё один служитель/);
 });
 
@@ -203,6 +204,7 @@ test('formatDutyMessage asks for another person when only one is on duty', () =>
       '👥 За экраном:',
       '• Имя 1',
       '⚠️ Требуется ещё один служитель!',
+      '',
       '📝 Песни:',
       '• Песня 1',
       '',
@@ -227,6 +229,7 @@ test('formatDutyMessage reports a day without anyone on duty', () => {
       '',
       '👥 За экраном:',
       '❗ На эту дату дежурные не назначены.',
+      '',
       '📝 Песни:',
       '• —',
       '',
