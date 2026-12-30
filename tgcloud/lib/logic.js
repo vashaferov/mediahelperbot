@@ -14,8 +14,8 @@ export const MESSAGE_WELCOME =
   '• альбомы — каждый файл будет переслан;\n' +
   '• комментарий — текстом в формате: «Комментарий: ваш текст».\n\n' +
   'Другие текстовые сообщения не пересылаются.\n' +
-  'Кнопки ниже — краткая справка и ссылка на график.\n' +
-  'Команда /start — показать это сообщение.';
+  'Кнопки ниже — краткая справка, ваши дежурства и ссылка на график.\n' +
+  'Команды /start и /myschedule — показать это сообщение и ваши дежурства.';
 
 export function senderLink(user) {
   if (user.username) {
@@ -51,6 +51,24 @@ export function isNextScheduleCommand(message) {
     typeof message.text === 'string' &&
     /^\/nextschedule(?:@[A-Za-z0-9_]+)?(?:\s|$)/i.test(message.text.trim())
   );
+}
+
+export function isMyScheduleCommand(message) {
+  return (
+    typeof message.text === 'string' &&
+    /^\/myschedule(?:@[A-Za-z0-9_]+)?(?:\s|$)/i.test(message.text.trim())
+  );
+}
+
+export function isPrivateChat(message) {
+  const chat = message?.chat;
+  if (!chat) {
+    return false;
+  }
+  if (chat.type) {
+    return chat.type === 'private';
+  }
+  return Boolean(message.from) && chat.id === message.from.id;
 }
 
 export function isComment(message) {

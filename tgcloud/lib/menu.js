@@ -1,7 +1,11 @@
-import { isAllowed } from './logic.js';
+import { sendMyDuties } from './duties.js';
+import { isAllowed, isPrivateChat } from './logic.js';
 
 export const MENU_CALLBACK_MEDIA = 'menu:media';
 export const MENU_CALLBACK_COMMENT = 'menu:comment';
+export const MENU_CALLBACK_MY_DUTIES = 'menu:myduties';
+export const MENU_ANSWER_PRIVATE_ONLY =
+  'Доступно только в личном чате с ботом.';
 export const MENU_ANSWER_MEDIA =
   'Отправьте в этот чат фото, видео, документ, аудио, GIF, стикер, voice ' +
   'или видео-кружок — я перешлю материал в целевой чат.';
@@ -22,6 +26,7 @@ export function menuKeyboard() {
         { text: '📎 Что можно отправить', callback_data: MENU_CALLBACK_MEDIA },
         { text: '💬 Комментарий', callback_data: MENU_CALLBACK_COMMENT },
       ],
+      [{ text: '🗓 Мои дежурства', callback_data: MENU_CALLBACK_MY_DUTIES }],
       [{ text: '📅 График дежурств', url: SCHEDULE_URL }],
     ],
   };
@@ -31,7 +36,12 @@ export function callbackAnswer(data) {
   return CALLBACK_ANSWERS[data] ?? null;
 }
 
-export function createMenuHandler({ api, targetChatId, allowedUserIds = [] }) {
+export function createMenuHandler({
+  api,
+  targetChatId,
+  allowedUserIds = [],
+  fetchFn = null,
+}) {
   return {
     async handle(query) {
       const permitted =
@@ -43,6 +53,24 @@ export function createMenuHandler({ api, targetChatId, allowedUserIds = [] }) {
       if (!permitted) {
         await api.answerCallbackQuery(params);
         return 'ignored';
+      }
+      if (query.data === MENU_CALLBACK_MY_DUTIES) {
+        if (!isPrivateChat({ chat: query.message.chat, from: query.from })) {
+          await api.answerCallbackQuery({
+            ...params,
+            text: MENU_ANSWER_PRIVATE_ONLY,
+            show_alert: true,
+          });
+          return 'ignored';
+        }
+        await api.answerCallbackQuery(params);
+        await sendMyDuties({
+          api,
+          fetchFn,
+          chatId: query.from.id,
+          username: query.from.username,
+        });
+        return 'duties';
       }
       const answer = callbackAnswer(query.data);
       if (answer) {

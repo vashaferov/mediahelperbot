@@ -1,4 +1,4 @@
-import { api } from 'sdk';
+import { api, fetch } from 'sdk';
 
 import { ALLOWED_USER_IDS, TARGET_CHAT_ID } from '../lib/config.js';
 import { createMenuHandler } from '../lib/menu.js';
@@ -7,6 +7,7 @@ const menu = createMenuHandler({
   api,
   targetChatId: TARGET_CHAT_ID,
   allowedUserIds: ALLOWED_USER_IDS,
+  fetchFn: fetch,
 });
 
 export default async function (query) {

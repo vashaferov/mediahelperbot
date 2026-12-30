@@ -100,6 +100,40 @@ export function selectEntriesForDate(entries, date) {
   return entries.filter((entry) => dateOf(entry) === date);
 }
 
+export function entriesForUsername(entries, username) {
+  if (!Array.isArray(entries)) {
+    return [];
+  }
+  const target = normalizeUsername(username);
+  if (!target) {
+    return [];
+  }
+  return entries
+    .filter((entry) =>
+      asList(entry?.on_duty).some(
+        (person) => normalizeUsername(person) === target,
+      ),
+    )
+    .sort((a, b) => entrySortKey(a) - entrySortKey(b));
+}
+
+function normalizeUsername(value) {
+  return asText(value).replace(/^@/, '').toLowerCase();
+}
+
+function entrySortKey(entry) {
+  const date = dateOf(entry);
+  const key = date ? dateKey(date) : null;
+  return key ?? Number.MAX_SAFE_INTEGER;
+}
+
+export function formatMyDutiesMessage(entries) {
+  const dates = (Array.isArray(entries) ? entries : []).map(
+    (entry) => `• ${escapeHtml(asText(entry?.date) || '—')}`,
+  );
+  return ['📅 Мои дежурства:', ...dates].join('\n');
+}
+
 export function formatDutyMessage(entry) {
   const date = asText(entry?.date) || '—';
   const onDuty = asList(entry?.on_duty);

@@ -7,7 +7,9 @@ import {
   isAllowed,
   isCommand,
   isComment,
+  isMyScheduleCommand,
   isNextScheduleCommand,
+  isPrivateChat,
   isStartCommand,
   mediaOf,
   senderLink,
@@ -60,6 +62,23 @@ test('isNextScheduleCommand matches /nextschedule variants only', () => {
   assert.equal(isNextScheduleCommand({ text: '/nextschedule2' }), false);
   assert.equal(isNextScheduleCommand({ text: '/schedule' }), false);
   assert.equal(isNextScheduleCommand({}), false);
+});
+
+test('isMyScheduleCommand matches /myschedule variants only', () => {
+  assert.equal(isMyScheduleCommand({ text: '/myschedule' }), true);
+  assert.equal(isMyScheduleCommand({ text: ' /myschedule@mhlgtest_bot' }), true);
+  assert.equal(isMyScheduleCommand({ text: '/myschedule extra' }), true);
+  assert.equal(isMyScheduleCommand({ text: '/myschedule2' }), false);
+  assert.equal(isMyScheduleCommand({ text: '/nextschedule' }), false);
+  assert.equal(isMyScheduleCommand({}), false);
+});
+
+test('isPrivateChat detects private chats and falls back to matching ids', () => {
+  assert.equal(isPrivateChat({ chat: { id: 42, type: 'private' }, from: { id: 42 } }), true);
+  assert.equal(isPrivateChat({ chat: { id: -1, type: 'group' }, from: { id: 42 } }), false);
+  assert.equal(isPrivateChat({ chat: { id: 42 }, from: { id: 42 } }), true);
+  assert.equal(isPrivateChat({ chat: { id: 5 }, from: { id: 42 } }), false);
+  assert.equal(isPrivateChat({}, {}), false);
 });
 
 test('isComment requires the Комментарий: prefix and text after it', () => {

@@ -6,6 +6,7 @@ import {
   MENU_ANSWER_MEDIA,
   MENU_CALLBACK_COMMENT,
   MENU_CALLBACK_MEDIA,
+  MENU_CALLBACK_MY_DUTIES,
   SCHEDULE_URL,
   callbackAnswer,
   createMenuHandler,
@@ -14,23 +15,31 @@ import {
 
 function fakeApi() {
   const calls = [];
+  const messages = [];
   return {
     calls,
+    messages,
     async answerCallbackQuery(params) {
       calls.push(params);
+    },
+    async sendMessage(params) {
+      messages.push(params);
     },
   };
 }
 
-test('menu has media, comment and schedule buttons', () => {
+test('menu has media, comment, my duties and schedule buttons', () => {
   const keyboard = menuKeyboard();
 
-  assert.equal(keyboard.inline_keyboard.length, 2);
+  assert.equal(keyboard.inline_keyboard.length, 3);
   assert.deepEqual(keyboard.inline_keyboard[0], [
     { text: '📎 Что можно отправить', callback_data: MENU_CALLBACK_MEDIA },
     { text: '💬 Комментарий', callback_data: MENU_CALLBACK_COMMENT },
   ]);
   assert.deepEqual(keyboard.inline_keyboard[1], [
+    { text: '🗓 Мои дежурства', callback_data: MENU_CALLBACK_MY_DUTIES },
+  ]);
+  assert.deepEqual(keyboard.inline_keyboard[2], [
     { text: '📅 График дежурств', url: SCHEDULE_URL },
   ]);
 });
@@ -126,4 +135,58 @@ test('allowed callback from a private chat is answered', async () => {
 
   assert.equal(outcome, 'answered');
   assert.equal(api.calls[0].text, MENU_ANSWER_MEDIA);
+});
+
+test('my duties button sends the caller duties in a private chat', async () => {
+  const api = fakeApi();
+  const schedule = [
+    { date: '09.12.2026 (утро 10-12)', on_duty: ['vashaferov'], songs: [] },
+    { date: '10.12.2026', on_duty: ['Иван'], songs: [] },
+  ];
+  const menu = createMenuHandler({
+    api,
+    targetChatId: 100,
+    fetchFn: async () => ({ ok: true, json: async () => schedule }),
+  });
+
+  const outcome = await menu.handle({
+    id: 'q7',
+    data: MENU_CALLBACK_MY_DUTIES,
+    from: { id: 42, username: 'vashaferov' },
+    message: { chat: { id: 42, type: 'private' } },
+  });
+
+  assert.equal(outcome, 'duties');
+  assert.deepEqual(api.calls, [{ callback_query_id: 'q7' }]);
+  assert.equal(api.messages.length, 1);
+  assert.equal(api.messages[0].chat_id, 42);
+  assert.equal(api.messages[0].parse_mode, 'HTML');
+  assert.match(api.messages[0].text, /09\.12\.2026 \(утро 10-12\)/);
+  assert.doesNotMatch(api.messages[0].text, /10\.12\.2026/);
+});
+
+test('my duties button is refused outside a private chat', async () => {
+  const api = fakeApi();
+  let fetched = false;
+  const menu = createMenuHandler({
+    api,
+    targetChatId: 100,
+    fetchFn: async () => {
+      fetched = true;
+      return { ok: true, json: async () => [] };
+    },
+  });
+
+  const outcome = await menu.handle({
+    id: 'q8',
+    data: MENU_CALLBACK_MY_DUTIES,
+    from: { id: 42, username: 'vashaferov' },
+    message: { chat: { id: -123, type: 'group' } },
+  });
+
+  assert.equal(outcome, 'ignored');
+  assert.equal(fetched, false);
+  assert.equal(api.calls.length, 1);
+  assert.equal(api.calls[0].show_alert, true);
+  assert.deepEqual(api.messages, []);
 });

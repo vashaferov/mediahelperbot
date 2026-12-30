@@ -1,3 +1,4 @@
+import { sendMyDuties } from './duties.js';
 import {
   MESSAGE_COMMENT,
   MESSAGE_DELIVERED,
@@ -9,7 +10,9 @@ import {
   escapeHtml,
   isCommand,
   isComment,
+  isMyScheduleCommand,
   isNextScheduleCommand,
+  isPrivateChat,
   isStartCommand,
   mediaOf,
   senderLink,
@@ -219,6 +222,18 @@ async function handleMessage(context, message) {
   if (isNextScheduleCommand(message)) {
     await sendNextSchedule(context, message);
     return 'schedule';
+  }
+  if (isMyScheduleCommand(message)) {
+    if (!isPrivateChat(message)) {
+      return 'ignored';
+    }
+    await sendMyDuties({
+      api: context.api,
+      fetchFn: context.fetchFn,
+      chatId: message.from.id,
+      username: message.from.username,
+    });
+    return 'my_schedule';
   }
   if (mediaOf(message)) {
     await forwardMedia(context, message);
