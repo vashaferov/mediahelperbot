@@ -170,6 +170,24 @@ test('formatDutyMessage lists every name when there are more than two', () => {
   assert.doesNotMatch(text, /Требуется ещё один служитель/);
 });
 
+test('formatDutyMessage links Telegram logins and keeps names as text', () => {
+  const text = formatDutyMessage({
+    date: '10.10.2026',
+    on_duty: ['vashaferov', '@Ivan_2026', 'Имя & Ко', 'Анна'],
+    songs: [],
+  });
+
+  assert.ok(
+    text.includes('• <a href="https://t.me/vashaferov">@vashaferov</a>'),
+  );
+  assert.ok(
+    text.includes('• <a href="https://t.me/Ivan_2026">@Ivan_2026</a>'),
+  );
+  assert.ok(text.includes('• Имя &amp; Ко'));
+  assert.ok(text.includes('• Анна'));
+  assert.doesNotMatch(text, /href="[^"]*">@Анна/);
+});
+
 test('formatDutyMessage asks for another person when only one is on duty', () => {
   const text = formatDutyMessage({
     date: '10.10.2026',

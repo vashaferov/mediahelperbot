@@ -85,6 +85,9 @@ https://mediahlg.ru
 ```
 
 - `on_duty` пуст → `❗ На эту дату дежурные не назначены.`
+- Значение в `on_duty`, похожее на Telegram-логин (латиница, цифры, `_`,
+  5–32 символа, допускается ведущий `@`), выводится ссылкой `@login`;
+  остальные значения (имена) — обычным экранированным текстом.
 - Один дежурный → его имя и `⚠️ Требуется ещё один служитель!`
 - Песен нет → `• —`; песен больше пяти — выводятся все.
 - Команда `/nextschedule` (в ЛС боту) показывает, что будет отправлено для
@@ -97,7 +100,7 @@ https://mediahlg.ru
 
 ```bash
 npm install
-npm test              # node:test, 66 тестов
+npm test              # node:test, 67 тестов
 npm run coverage      # c8 + coverage/lcov.info
 ```
 
@@ -312,6 +315,6 @@ gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 | `tgcloud/schema.js` | схема БД (пока без таблиц) |
 | `scripts/write-config.mjs` | генерация прод-конфига из env (CI) |
 | `.github/workflows/deploy.yml` | CI-деплой через GitHub Actions |
-| `tests/` | `node:test`, 66 тестов |
+| `tests/` | `node:test`, 67 тестов |
 | `docs/tgcloud-sdk.md` | справочник SDK платформы |
 | `AGENTS.md` | правила работы с проектом |

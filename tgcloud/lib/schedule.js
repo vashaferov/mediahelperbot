@@ -128,11 +128,24 @@ function dutyLines(onDuty) {
   if (onDuty.length === 0) {
     return '❗ На эту дату дежурные не назначены.';
   }
-  const lines = onDuty.map((name) => `• ${escapeHtml(name)}`);
+  const lines = onDuty.map((name) => `• ${formatDutyPerson(name)}`);
   if (onDuty.length < 2) {
     lines.push('⚠️ Требуется ещё один служитель!');
   }
   return lines.join('\n');
+}
+
+// The schedule API sends a Telegram login when the user has one, otherwise
+// a display name. Only login-shaped values become clickable mentions.
+const TELEGRAM_USERNAME = /^@?([A-Za-z][A-Za-z0-9_]{4,31})$/;
+
+function formatDutyPerson(value) {
+  const match = TELEGRAM_USERNAME.exec(value);
+  if (match) {
+    const username = match[1];
+    return `<a href="https://t.me/${username}">@${username}</a>`;
+  }
+  return escapeHtml(value);
 }
 
 function songLines(songs) {
