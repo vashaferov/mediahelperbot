@@ -110,6 +110,7 @@ export function formatDutyMessage(entry) {
     '',
     '👥 За экраном:',
     dutyLines(onDuty),
+    '',
     '📝 Песни:',
     songLines(songs),
     '',
