@@ -7,6 +7,15 @@ export const MESSAGE_UNSUPPORTED =
   'Этот тип сообщения не поддерживается. Отправьте фото, видео, ' +
   'документ, аудио, GIF или текст с комментарием.';
 export const MESSAGE_FAILED = 'Не удалось переслать материалы: ';
+export const MESSAGE_WELCOME =
+  'Привет! Я пересылаю материалы в целевой чат.\n\n' +
+  'Что можно отправлять:\n' +
+  '• фото, видео, документы, аудио, GIF, стикеры, voice и видео-кружки — перешлю в чат;\n' +
+  '• альбомы — каждый файл будет переслан;\n' +
+  '• комментарий — текстом в формате: «Комментарий: ваш текст».\n\n' +
+  'Другие текстовые сообщения не пересылаются.\n' +
+  'Кнопки ниже — краткая справка и ссылка на график.\n' +
+  'Команда /start — показать это сообщение.';
 
 export function senderLink(user) {
   if (user.username) {
@@ -28,6 +37,20 @@ export function isAllowed(userId, allowedUserIds) {
 
 export function isCommand(message) {
   return (message.entities ?? []).some((entity) => entity.type === 'bot_command');
+}
+
+export function isStartCommand(message) {
+  return (
+    typeof message.text === 'string' &&
+    /^\/start(?:@[A-Za-z0-9_]+)?(?:\s|$)/i.test(message.text.trim())
+  );
+}
+
+export function isComment(message) {
+  return (
+    typeof message.text === 'string' &&
+    /^\s*комментарий\s*:\s*\S/i.test(message.text)
+  );
 }
 
 export function mediaOf(message) {

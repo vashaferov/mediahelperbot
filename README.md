@@ -9,7 +9,13 @@ Telegram, апдейты приходят через webhook.
 
 - Пересылка фото, видео, документов, аудио, GIF, стикеров, voice и video_note
   через `api.copyMessage` по `file_id` — без скачивания и лимита 20 МБ.
-- Текстовые сообщения пересылаются как комментарии с ссылкой на автора.
+- Команда `/start` присылает приветствие с кратким описанием возможностей.
+- Inline-кнопки под приветствием и подсказками: «Что можно отправить»,
+  «Комментарий» и ссылка «График дежурств». Нажатия обрабатываются через
+  `handlers/callback_query.js`.
+- В целевой чат пересылаются только комментарии — текстовые сообщения в формате
+  `Комментарий: текст` (регистр и пробелы вокруг `:` не важны). Остальной текст
+  не пересылается: в ответ приходит подсказка о формате.
 - Ссылка на автора: `@username` (кликабельно) или `id…` с `tg://user?id=…`,
   если username нет. Текст комментария экранируется под HTML.
 - Альбом: каждый файл пересылается отдельным сообщением; строка автора,
@@ -84,7 +90,7 @@ https://mediahlg.ru
 
 ```bash
 npm install
-npm test              # node:test, 46 тестов
+npm test              # node:test, 56 тестов
 npm run coverage      # c8 + coverage/lcov.info
 ```
 
@@ -95,7 +101,7 @@ npm run coverage      # c8 + coverage/lcov.info
 npx tgcloud run tasks/checkTarget '{}'
 
 # хендлер на синтетическом апдейте; сообщения реально уйдут в TARGET_CHAT_ID
-npx tgcloud run handlers/message "{ chat: { id: 5 }, from: { id: 42, username: 'tester' }, message_id: 1, text: 'тест' }"
+npx tgcloud run handlers/message "{ chat: { id: 5 }, from: { id: 42, username: 'tester' }, message_id: 1, text: 'Комментарий: тест' }"
 
 # дайджест дежурств на завтра; отправит реальные сообщения в тему
 npx tgcloud run tasks/sendDutySchedule '{}'
@@ -164,8 +170,10 @@ npx tgcloud run tasks/checkTarget '{}'
 
 ### 6. Проверить
 
-1. Отправьте боту фото, видео, альбом и комментарий (`Комментарий: текст`).
-2. Проверьте, что материалы появились в нужной теме, а строка автора выглядит
+1. Отправьте боту `/start` — должно прийти приветствие.
+2. Отправьте фото, видео, альбом и комментарий (`Комментарий: текст`).
+   Обычный текст без префикса в чат пересылаться не должен.
+3. Проверьте, что материалы появились в нужной теме, а строка автора выглядит
    как `@username`.
 3. `npx tgcloud webhook` — `pending updates: 0`, ошибок доставки нет.
 
@@ -285,9 +293,11 @@ gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 | Путь | Назначение |
 |---|---|
 | `tgcloud/handlers/message.js` | webhook-хендлер всех сообщений |
+| `tgcloud/handlers/callback_query.js` | обработчик нажатий inline-кнопок |
 | `tgcloud/lib/config.js` | чат, темы, allowlist |
 | `tgcloud/lib/logic.js` | чистые хелперы: медиа, ссылки, фильтры |
 | `tgcloud/lib/forwarding.js` | пересылка с внедряемыми `api`/`kv` |
+| `tgcloud/lib/menu.js` | inline-кнопки и ответы на нажатия |
 | `tgcloud/lib/schedule.js` | дата на завтра по МСК, выбор записей, формат сообщения |
 | `tgcloud/tasks/checkTarget.js` | диагностика чата, прав и темы |
 | `tgcloud/tasks/sendDutySchedule.js` | дайджест дежурств: GET API → сообщения в тред |
@@ -295,6 +305,6 @@ gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 | `tgcloud/schema.js` | схема БД (пока без таблиц) |
 | `scripts/write-config.mjs` | генерация прод-конфига из env (CI) |
 | `.github/workflows/deploy.yml` | CI-деплой через GitHub Actions |
-| `tests/` | `node:test`, 46 тестов |
+| `tests/` | `node:test`, 56 тестов |
 | `docs/tgcloud-sdk.md` | справочник SDK платформы |
 | `AGENTS.md` | правила работы с проектом |

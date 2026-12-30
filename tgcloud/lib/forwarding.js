@@ -4,13 +4,17 @@ import {
   MESSAGE_FAILED,
   MESSAGE_SENDER,
   MESSAGE_UNSUPPORTED,
+  MESSAGE_WELCOME,
   errorDescription,
   escapeHtml,
   isCommand,
+  isComment,
+  isStartCommand,
   mediaOf,
   senderLink,
   shouldForward,
 } from './logic.js';
+import { menuKeyboard } from './menu.js';
 
 // An album arrives as separate invocations with the same media_group_id.
 // The marker lets only the first item send the author line and the notices.
@@ -25,6 +29,7 @@ export function createForwarder(options) {
   return {
     handle: (message) => handleMessage(context, message),
     reportUnsupported: (message) => reportUnsupported(context, message),
+    reportCommentHint: (message) => reportCommentHint(context, message),
     reportFailure: (message, error) => reportFailure(context, message, error),
   };
 }
@@ -74,6 +79,7 @@ async function hintOnce(context, chatId) {
       chat_id: chatId,
       text: MESSAGE_COMMENT,
       parse_mode: 'Markdown',
+      reply_markup: menuKeyboard(),
     });
   }
 }
@@ -111,10 +117,28 @@ async function forwardComment(context, message) {
   await notifyDelivered(context, message.chat.id);
 }
 
+async function sendWelcome(context, message) {
+  await context.api.sendMessage({
+    chat_id: message.chat.id,
+    text: MESSAGE_WELCOME,
+    reply_markup: menuKeyboard(),
+  });
+}
+
 async function reportUnsupported(context, message) {
   await context.api.sendMessage({
     chat_id: message.chat.id,
     text: MESSAGE_UNSUPPORTED,
+    reply_markup: menuKeyboard(),
+  });
+}
+
+async function reportCommentHint(context, message) {
+  await context.api.sendMessage({
+    chat_id: message.chat.id,
+    text: MESSAGE_COMMENT,
+    parse_mode: 'Markdown',
+    reply_markup: menuKeyboard(),
   });
 }
 
@@ -135,6 +159,10 @@ async function handleMessage(context, message) {
   if (!shouldForward(message, allowedUserIds, targetChatId)) {
     return 'ignored';
   }
+  if (isStartCommand(message)) {
+    await sendWelcome(context, message);
+    return 'started';
+  }
   if (mediaOf(message)) {
     await forwardMedia(context, message);
     return 'forwarded';
@@ -142,6 +170,9 @@ async function handleMessage(context, message) {
   if (message.text) {
     if (isCommand(message)) {
       return 'ignored';
+    }
+    if (!isComment(message)) {
+      return 'not_comment';
     }
     await forwardComment(context, message);
     return 'forwarded';

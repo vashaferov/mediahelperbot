@@ -6,6 +6,8 @@ import {
   escapeHtml,
   isAllowed,
   isCommand,
+  isComment,
+  isStartCommand,
   mediaOf,
   senderLink,
   shouldForward,
@@ -39,6 +41,23 @@ test('isCommand detects bot commands', () => {
   assert.equal(isCommand({ entities: [{ type: 'bot_command' }] }), true);
   assert.equal(isCommand({ entities: [{ type: 'bold' }] }), false);
   assert.equal(isCommand({}), false);
+});
+
+test('isStartCommand matches /start variants only', () => {
+  assert.equal(isStartCommand({ text: '/start' }), true);
+  assert.equal(isStartCommand({ text: ' /start@mhlgtest_bot' }), true);
+  assert.equal(isStartCommand({ text: '/start payload' }), true);
+  assert.equal(isStartCommand({ text: '/status' }), false);
+  assert.equal(isStartCommand({ text: 'start' }), false);
+  assert.equal(isStartCommand({}), false);
+});
+
+test('isComment requires the Комментарий: prefix and text after it', () => {
+  assert.equal(isComment({ text: 'Комментарий: привет' }), true);
+  assert.equal(isComment({ text: '  комментарий:  привет' }), true);
+  assert.equal(isComment({ text: 'Комментарий:' }), false);
+  assert.equal(isComment({ text: 'просто текст' }), false);
+  assert.equal(isComment({}), false);
 });
 
 test('mediaOf picks the largest photo', () => {

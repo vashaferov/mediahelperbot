@@ -136,11 +136,11 @@ test('comment is forwarded with the sender link', async () => {
 test('comment text is escaped for HTML', async () => {
   const { api, forwarder } = makeForwarder();
 
-  await forwarder.handle(makeMessage({ text: '<b>привет</b> & пока' }));
+  await forwarder.handle(makeMessage({ text: 'Комментарий: <b>привет</b> & пока' }));
 
   assert.equal(
     api.calls[0].params.text,
-    '&lt;b&gt;привет&lt;/b&gt; &amp; пока\n\nОтправлено пользователем:\n' +
+    'Комментарий: &lt;b&gt;привет&lt;/b&gt; &amp; пока\n\nОтправлено пользователем:\n' +
       '<a href="https://t.me/tester">@tester</a>',
   );
 });
@@ -148,7 +148,7 @@ test('comment text is escaped for HTML', async () => {
 test('comment does not send the hint', async () => {
   const { api, forwarder } = makeForwarder();
 
-  await forwarder.handle(makeMessage({ text: 'Комментарий' }));
+  await forwarder.handle(makeMessage({ text: 'Комментарий: текст' }));
 
   assert.equal(
     texts(api).some((text) => text.startsWith('Если хотите добавить')),
@@ -156,11 +156,39 @@ test('comment does not send the hint', async () => {
   );
 });
 
-test('commands and messages without text or media are ignored', async () => {
+test('plain text is not forwarded and gets the comment hint', async () => {
+  const { api, forwarder } = makeForwarder();
+  const message = makeMessage({ text: 'просто текст' });
+
+  assert.equal(await forwarder.handle(message), 'not_comment');
+  await forwarder.reportCommentHint(message);
+
+  assert.equal(api.calls.length, 1);
+  assert.equal(api.calls[0].params.chat_id, 5);
+  assert.match(api.calls[0].params.text, /Комментарий: <Ваш комментарий>/);
+  assert.equal(api.calls[0].params.parse_mode, 'Markdown');
+});
+
+test('/start replies with the welcome message', async () => {
+  const { api, forwarder } = makeForwarder();
+
+  const outcome = await forwarder.handle(
+    makeMessage({ text: '/start', entities: [{ type: 'bot_command' }] }),
+  );
+
+  assert.equal(outcome, 'started');
+  assert.equal(api.calls.length, 1);
+  assert.equal(api.calls[0].name, 'sendMessage');
+  assert.equal(api.calls[0].params.chat_id, 5);
+  assert.match(api.calls[0].params.text, /Привет!/);
+  assert.match(api.calls[0].params.text, /Комментарий: ваш текст/);
+});
+
+test('other commands and messages without text or media are ignored', async () => {
   const { api, forwarder } = makeForwarder();
 
   const command = await forwarder.handle(
-    makeMessage({ text: '/start', entities: [{ type: 'bot_command' }] }),
+    makeMessage({ text: '/help', entities: [{ type: 'bot_command' }] }),
   );
   const empty = await forwarder.handle(makeMessage({ text: null }));
 
@@ -173,7 +201,8 @@ test('forwarding reports its outcome', async () => {
   const { forwarder } = makeForwarder({ allowedUserIds: [42] });
 
   assert.equal(await forwarder.handle(makeMessage({ photo: [{ file_id: 'p1' }] })), 'forwarded');
-  assert.equal(await forwarder.handle(makeMessage({ text: 'привет' })), 'forwarded');
+  assert.equal(await forwarder.handle(makeMessage({ text: 'Комментарий: привет' })), 'forwarded');
+  assert.equal(await forwarder.handle(makeMessage({ text: 'привет' })), 'not_comment');
   assert.equal(await forwarder.handle(makeMessage({ text: 'hi', userId: 1 })), 'ignored');
   assert.equal(await forwarder.handle(makeMessage({ text: 'hi', chatId: TARGET_CHAT_ID })), 'ignored');
 });

@@ -16,6 +16,8 @@ export default async function (message) {
     const outcome = await forwarder.handle(message);
     if (outcome === 'unsupported') {
       await forwarder.reportUnsupported(message);
+    } else if (outcome === 'not_comment') {
+      await forwarder.reportCommentHint(message);
     }
   } catch (error) {
     // Log and swallow: a thrown error can be reported as a failed delivery, and
