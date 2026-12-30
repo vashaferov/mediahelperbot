@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  SCHEDULE_API_URL,
   formatDutyMessage,
+  loadSchedule,
+  nearestEntries,
   selectEntriesForDate,
+  todayInMoscow,
   tomorrowInMoscow,
 } from '../tgcloud/lib/schedule.js';
 
@@ -33,6 +37,69 @@ test('tomorrowInMoscow keeps today just before Moscow midnight', () => {
 
 test('tomorrowInMoscow rolls over the year', () => {
   assert.equal(tomorrowInMoscow(Date.UTC(2026, 11, 31, 9, 0)), '01.01.2027');
+});
+
+test('todayInMoscow uses the current Moscow date', () => {
+  assert.equal(todayInMoscow(Date.UTC(2026, 11, 8, 20, 59)), '08.12.2026');
+  assert.equal(todayInMoscow(Date.UTC(2026, 11, 8, 21, 0)), '09.12.2026');
+});
+
+test('nearestEntries returns every entry of the nearest upcoming date', () => {
+  const entries = [
+    { date: '08.12.2026', on_duty: ['Сегодня'], songs: [] },
+    { date: '09.12.2026 (утро)', on_duty: ['Анна'], songs: [] },
+    { date: '09.12.2026 (вечер)', on_duty: ['Борис'], songs: [] },
+    { date: '10.12.2026', on_duty: ['Завтра'], songs: [] },
+  ];
+
+  assert.deepEqual(
+    nearestEntries(entries, '08.12.2026').map((entry) => entry.date),
+    ['08.12.2026'],
+  );
+  assert.deepEqual(
+    nearestEntries(entries, '09.12.2026').map((entry) => entry.date),
+    ['09.12.2026 (утро)', '09.12.2026 (вечер)'],
+  );
+});
+
+test('nearestEntries skips past and malformed dates', () => {
+  const entries = [
+    { date: '07.12.2026', on_duty: [], songs: [] },
+    { date: '09/12/2026', on_duty: [], songs: [] },
+    { date: '10.12.2026 (утро)', on_duty: [], songs: [] },
+  ];
+
+  assert.deepEqual(
+    nearestEntries(entries, '08.12.2026').map((entry) => entry.date),
+    ['10.12.2026 (утро)'],
+  );
+  assert.deepEqual(nearestEntries(entries, '11.12.2026'), []);
+  assert.deepEqual(nearestEntries(null, '08.12.2026'), []);
+  assert.deepEqual(nearestEntries(entries, 'bad'), []);
+});
+
+test('loadSchedule returns the API array', async () => {
+  let request = null;
+  const entries = [{ date: '10.12.2026' }];
+  const result = await loadSchedule(async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => entries };
+  });
+
+  assert.deepEqual(result, entries);
+  assert.equal(request.url, SCHEDULE_API_URL);
+  assert.deepEqual(request.options, { headers: { Accept: 'application/json' } });
+});
+
+test('loadSchedule rejects non-200 and non-array responses', async () => {
+  await assert.rejects(
+    loadSchedule(async () => ({ ok: false, status: 503, statusText: 'Unavailable' })),
+    /503 Unavailable/,
+  );
+  await assert.rejects(
+    loadSchedule(async () => ({ ok: true, json: async () => ({}) })),
+    /non-array/,
+  );
 });
 
 test('selectEntriesForDate keeps every entry of that day', () => {

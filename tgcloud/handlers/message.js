@@ -1,4 +1,4 @@
-import { api, kv } from 'sdk';
+import { api, fetch, kv } from 'sdk';
 
 import { ALLOWED_USER_IDS, TARGET_CHAT_ID, TARGET_THREAD_ID } from '../lib/config.js';
 import { createForwarder } from '../lib/forwarding.js';
@@ -9,6 +9,7 @@ const forwarder = createForwarder({
   targetChatId: TARGET_CHAT_ID,
   targetThreadId: TARGET_THREAD_ID,
   allowedUserIds: ALLOWED_USER_IDS,
+  fetchFn: fetch,
 });
 
 export default async function (message) {

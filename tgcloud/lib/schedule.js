@@ -10,12 +10,70 @@ const MOSCOW_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const SCHEDULE_SITE = 'https://mediahlg.ru';
+export const SCHEDULE_API_URL = `${SCHEDULE_SITE}/api/bot/schedule`;
+
+export async function loadSchedule(fetchFn) {
+  const response = await fetchFn(SCHEDULE_API_URL, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Schedule API responded ${response.status} ${response.statusText}`,
+    );
+  }
+  const data = await response.json();
+  if (!Array.isArray(data)) {
+    throw new Error('Schedule API returned a non-array payload');
+  }
+  return data;
+}
+
+export function todayInMoscow(nowMs) {
+  return moscowDate(nowMs, 0);
+}
 
 export function tomorrowInMoscow(nowMs) {
-  const tomorrow = new Date(nowMs + MOSCOW_UTC_OFFSET_MS + DAY_MS);
-  const day = String(tomorrow.getUTCDate()).padStart(2, '0');
-  const month = String(tomorrow.getUTCMonth() + 1).padStart(2, '0');
-  return `${day}.${month}.${tomorrow.getUTCFullYear()}`;
+  return moscowDate(nowMs, 1);
+}
+
+function moscowDate(nowMs, dayOffset) {
+  const date = new Date(nowMs + MOSCOW_UTC_OFFSET_MS + dayOffset * DAY_MS);
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  return `${day}.${month}.${date.getUTCFullYear()}`;
+}
+
+// Returns every entry of the nearest upcoming date (today or later, Moscow).
+export function nearestEntries(entries, today) {
+  if (!Array.isArray(entries)) {
+    return [];
+  }
+  const todayKey = dateKey(today);
+  if (todayKey === null) {
+    return [];
+  }
+  let bestKey = null;
+  let result = [];
+  for (const entry of entries) {
+    const date = dateOf(entry);
+    const key = date ? dateKey(date) : null;
+    if (key === null || key < todayKey) {
+      continue;
+    }
+    if (bestKey === null || key < bestKey) {
+      bestKey = key;
+      result = [];
+    }
+    if (key === bestKey) {
+      result.push(entry);
+    }
+  }
+  return result;
+}
+
+function dateKey(text) {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
+  return match ? Number(`${match[3]}${match[2]}${match[1]}`) : null;
 }
 
 export function selectEntriesForDate(entries, date) {

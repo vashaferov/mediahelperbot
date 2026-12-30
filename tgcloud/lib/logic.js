@@ -46,6 +46,13 @@ export function isStartCommand(message) {
   );
 }
 
+export function isNextScheduleCommand(message) {
+  return (
+    typeof message.text === 'string' &&
+    /^\/nextschedule(?:@[A-Za-z0-9_]+)?(?:\s|$)/i.test(message.text.trim())
+  );
+}
+
 export function isComment(message) {
   return (
     typeof message.text === 'string' &&

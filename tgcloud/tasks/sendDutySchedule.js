@@ -2,13 +2,11 @@ import { api, fetch } from 'sdk';
 
 import { TARGET_CHAT_ID, TARGET_THREAD_SCHEDULE_ID } from '../lib/config.js';
 import {
-  SCHEDULE_SITE,
   formatDutyMessage,
+  loadSchedule,
   selectEntriesForDate,
   tomorrowInMoscow,
 } from '../lib/schedule.js';
-
-const SCHEDULE_URL = `${SCHEDULE_SITE}/api/bot/schedule`;
 
 // Runs daily at 09:00 UTC (12:00 MSK): announces tomorrow's duty in the
 // schedule thread. A day may have several entries (утро, вечер), so one
@@ -32,7 +30,7 @@ async function sendTomorrowSchedule(ctx) {
     ? ctx.task.schedule.time * 1000
     : Date.now();
   const date = tomorrowInMoscow(nowMs);
-  const entries = selectEntriesForDate(await loadSchedule(), date);
+  const entries = selectEntriesForDate(await loadSchedule(fetch), date);
 
   if (entries.length === 0) {
     console.error(`No duty entries for ${date}`);
@@ -51,20 +49,4 @@ async function sendTomorrowSchedule(ctx) {
       console.error('Failed to send the duty digest', entry?.date, error);
     }
   }
-}
-
-async function loadSchedule() {
-  const response = await fetch(SCHEDULE_URL, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Schedule API responded ${response.status} ${response.statusText}`,
-    );
-  }
-  const data = await response.json();
-  if (!Array.isArray(data)) {
-    throw new Error('Schedule API returned a non-array payload');
-  }
-  return data;
 }

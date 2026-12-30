@@ -7,6 +7,7 @@ import {
   isAllowed,
   isCommand,
   isComment,
+  isNextScheduleCommand,
   isStartCommand,
   mediaOf,
   senderLink,
@@ -50,6 +51,15 @@ test('isStartCommand matches /start variants only', () => {
   assert.equal(isStartCommand({ text: '/status' }), false);
   assert.equal(isStartCommand({ text: 'start' }), false);
   assert.equal(isStartCommand({}), false);
+});
+
+test('isNextScheduleCommand matches /nextschedule variants only', () => {
+  assert.equal(isNextScheduleCommand({ text: '/nextschedule' }), true);
+  assert.equal(isNextScheduleCommand({ text: ' /nextschedule@mhlgtest_bot' }), true);
+  assert.equal(isNextScheduleCommand({ text: '/nextschedule extra' }), true);
+  assert.equal(isNextScheduleCommand({ text: '/nextschedule2' }), false);
+  assert.equal(isNextScheduleCommand({ text: '/schedule' }), false);
+  assert.equal(isNextScheduleCommand({}), false);
 });
 
 test('isComment requires the Комментарий: prefix and text after it', () => {

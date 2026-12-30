@@ -69,6 +69,8 @@ function makeForwarder(overrides = {}) {
     targetChatId: TARGET_CHAT_ID,
     targetThreadId: overrides.targetThreadId ?? null,
     allowedUserIds: overrides.allowedUserIds ?? [],
+    fetchFn: overrides.fetchFn,
+    now: overrides.now,
   });
   return { api, kv, forwarder };
 }
@@ -167,6 +169,71 @@ test('plain text is not forwarded and gets the comment hint', async () => {
   assert.equal(api.calls[0].params.chat_id, 5);
   assert.match(api.calls[0].params.text, /Комментарий: <Ваш комментарий>/);
   assert.equal(api.calls[0].params.parse_mode, 'Markdown');
+});
+
+test('/nextschedule sends the nearest date to the caller DM', async () => {
+  const schedule = [
+    { date: '01.01.2026', on_duty: ['Прошлый'], songs: [] },
+    { date: '10.12.2026', on_duty: ['Позже'], songs: [] },
+    { date: '09.12.2026 (утро)', on_duty: ['Анна'], songs: ['Песня'] },
+    { date: '09.12.2026 (вечер)', on_duty: ['Борис'], songs: [] },
+  ];
+  const { api, forwarder } = makeForwarder({
+    fetchFn: async () => ({ ok: true, json: async () => schedule }),
+    now: () => Date.UTC(2026, 11, 8, 9, 0),
+  });
+
+  const outcome = await forwarder.handle(
+    makeMessage({
+      text: '/nextschedule',
+      entities: [{ type: 'bot_command' }],
+      chatId: 5,
+      userId: 42,
+    }),
+  );
+
+  assert.equal(outcome, 'schedule');
+  assert.equal(api.calls.length, 2);
+  for (const call of api.calls) {
+    assert.equal(call.name, 'sendMessage');
+    assert.equal(call.params.chat_id, 42);
+    assert.equal(call.params.parse_mode, 'HTML');
+    assert.equal(call.params.message_thread_id, undefined);
+  }
+  assert.match(api.calls[0].params.text, /09\.12\.2026 \(утро\)/);
+  assert.match(api.calls[1].params.text, /09\.12\.2026 \(вечер\)/);
+});
+
+test('/nextschedule reports when there are no upcoming entries', async () => {
+  const { api, forwarder } = makeForwarder({
+    fetchFn: async () => ({
+      ok: true,
+      json: async () => [{ date: '01.01.2026', on_duty: [], songs: [] }],
+    }),
+    now: () => Date.UTC(2026, 11, 8, 9, 0),
+  });
+
+  assert.equal(
+    await forwarder.handle(makeMessage({ text: '/nextschedule', userId: 42 })),
+    'schedule',
+  );
+  assert.equal(api.calls.length, 1);
+  assert.equal(api.calls[0].params.chat_id, 42);
+  assert.match(api.calls[0].params.text, /нет предстоящих дежурств/);
+});
+
+test('/nextschedule reports API failures in the caller DM', async () => {
+  const { api, forwarder } = makeForwarder({
+    fetchFn: async () => ({ ok: false, status: 500, statusText: 'Error' }),
+  });
+
+  assert.equal(
+    await forwarder.handle(makeMessage({ text: '/nextschedule', userId: 42 })),
+    'schedule',
+  );
+  assert.equal(api.calls.length, 1);
+  assert.equal(api.calls[0].params.chat_id, 42);
+  assert.match(api.calls[0].params.text, /Не удалось получить график: .*500 Error/);
 });
 
 test('/start replies with the welcome message', async () => {

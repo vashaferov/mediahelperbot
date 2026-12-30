@@ -9,23 +9,46 @@ import {
   escapeHtml,
   isCommand,
   isComment,
+  isNextScheduleCommand,
   isStartCommand,
   mediaOf,
   senderLink,
   shouldForward,
 } from './logic.js';
 import { menuKeyboard } from './menu.js';
+import {
+  formatDutyMessage,
+  loadSchedule,
+  nearestEntries,
+  todayInMoscow,
+} from './schedule.js';
 
 // An album arrives as separate invocations with the same media_group_id.
 // The marker lets only the first item send the author line and the notices.
 const ALBUM_MARKER_TTL_SECONDS = 60;
 
 export function createForwarder(options) {
-  const { api, kv, targetChatId, targetThreadId = null, allowedUserIds = [] } = options;
+  const {
+    api,
+    kv,
+    targetChatId,
+    targetThreadId = null,
+    allowedUserIds = [],
+    fetchFn = null,
+    now = Date.now,
+  } = options;
   if (!targetChatId) {
     throw new Error('TARGET_CHAT_ID is not configured');
   }
-  const context = { api, kv, targetChatId, targetThreadId, allowedUserIds };
+  const context = {
+    api,
+    kv,
+    targetChatId,
+    targetThreadId,
+    allowedUserIds,
+    fetchFn,
+    now,
+  };
   return {
     handle: (message) => handleMessage(context, message),
     reportUnsupported: (message) => reportUnsupported(context, message),
@@ -117,6 +140,36 @@ async function forwardComment(context, message) {
   await notifyDelivered(context, message.chat.id);
 }
 
+async function sendNextSchedule(context, message) {
+  const chatId = message.from.id;
+  let entries;
+  try {
+    entries = await loadSchedule(context.fetchFn);
+  } catch (error) {
+    console.error('Failed to load the schedule', error);
+    await context.api.sendMessage({
+      chat_id: chatId,
+      text: `Не удалось получить график: ${errorDescription(error)}`,
+    });
+    return;
+  }
+  const upcoming = nearestEntries(entries, todayInMoscow(context.now()));
+  if (upcoming.length === 0) {
+    await context.api.sendMessage({
+      chat_id: chatId,
+      text: 'В графике нет предстоящих дежурств.',
+    });
+    return;
+  }
+  for (const entry of upcoming) {
+    await context.api.sendMessage({
+      chat_id: chatId,
+      text: formatDutyMessage(entry),
+      parse_mode: 'HTML',
+    });
+  }
+}
+
 async function sendWelcome(context, message) {
   await context.api.sendMessage({
     chat_id: message.chat.id,
@@ -162,6 +215,10 @@ async function handleMessage(context, message) {
   if (isStartCommand(message)) {
     await sendWelcome(context, message);
     return 'started';
+  }
+  if (isNextScheduleCommand(message)) {
+    await sendNextSchedule(context, message);
+    return 'schedule';
   }
   if (mediaOf(message)) {
     await forwardMedia(context, message);
