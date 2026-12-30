@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  SCHEDULE_API_FALLBACK_URL,
   SCHEDULE_API_URL,
   formatDutyMessage,
   loadSchedule,
@@ -89,6 +90,21 @@ test('loadSchedule returns the API array', async () => {
   assert.deepEqual(result, entries);
   assert.equal(request.url, SCHEDULE_API_URL);
   assert.deepEqual(request.options, { headers: { Accept: 'application/json' } });
+});
+
+test('loadSchedule falls back to the mirror when the direct API fails', async () => {
+  const urls = [];
+  const entries = [{ date: '10.12.2026' }];
+  const result = await loadSchedule(async (url) => {
+    urls.push(url);
+    if (urls.length === 1) {
+      throw new Error('fetch: request failed');
+    }
+    return { ok: true, json: async () => entries };
+  });
+
+  assert.deepEqual(result, entries);
+  assert.deepEqual(urls, [SCHEDULE_API_URL, SCHEDULE_API_FALLBACK_URL]);
 });
 
 test('loadSchedule rejects non-200 and non-array responses', async () => {

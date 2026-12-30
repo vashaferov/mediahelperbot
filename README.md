@@ -61,7 +61,9 @@ export const ALLOWED_USER_IDS = [];                  // пусто — дост�
 
 Задача `tgcloud/tasks/sendDutySchedule.js` запускается по расписанию из
 `tgcloud.jsonc` каждый день в `0 9 * * *` UTC (12:00 МСК). Она запрашивает
-публичный GET `https://mediahlg.ru/api/bot/schedule` (без авторизации),
+публичный GET `https://mediahlg.ru/api/bot/schedule` (без авторизации; если
+платформа не может достучаться напрямую, используется резервный
+`https://mediahlg-ru.translate.goog/...` с тем же JSON),
 берёт записи на **следующий день по Москве** и отправляет по сообщению на
 каждую запись в тему `TARGET_THREAD_SCHEDULE_ID` (чат — `TARGET_CHAT_ID`).
 
@@ -95,7 +97,7 @@ https://mediahlg.ru
 
 ```bash
 npm install
-npm test              # node:test, 65 тестов
+npm test              # node:test, 66 тестов
 npm run coverage      # c8 + coverage/lcov.info
 ```
 
@@ -310,6 +312,6 @@ gh secret set ALLOWED_USER_IDS --body "790807219"  # необязательно
 | `tgcloud/schema.js` | схема БД (пока без таблиц) |
 | `scripts/write-config.mjs` | генерация прод-конфига из env (CI) |
 | `.github/workflows/deploy.yml` | CI-деплой через GitHub Actions |
-| `tests/` | `node:test`, 65 тестов |
+| `tests/` | `node:test`, 66 тестов |
 | `docs/tgcloud-sdk.md` | справочник SDK платформы |
 | `AGENTS.md` | правила работы с проектом |

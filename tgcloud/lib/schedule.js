@@ -11,9 +11,26 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const SCHEDULE_SITE = 'https://mediahlg.ru';
 export const SCHEDULE_API_URL = `${SCHEDULE_SITE}/api/bot/schedule`;
+// Telegram Serverless cannot reach mediahlg.ru directly; this mirror returns
+// the same public JSON payload.
+export const SCHEDULE_API_FALLBACK_URL =
+  'https://mediahlg-ru.translate.goog/api/bot/schedule?_x_tr_sl=ru&_x_tr_tl=en&_x_tr_hl=en';
+export const SCHEDULE_API_URLS = [SCHEDULE_API_URL, SCHEDULE_API_FALLBACK_URL];
 
 export async function loadSchedule(fetchFn) {
-  const response = await fetchFn(SCHEDULE_API_URL, {
+  let lastError = null;
+  for (const url of SCHEDULE_API_URLS) {
+    try {
+      return await loadScheduleFrom(fetchFn, url);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+async function loadScheduleFrom(fetchFn, url) {
+  const response = await fetchFn(url, {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {
